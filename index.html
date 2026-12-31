@@ -2,1546 +2,1088 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>源泉徴収票・ふるさと納税上限額シミュレーター（完全オフライン版）</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>源泉徴収票・ふるさと納税上限額シミュレーター（端末内OCR対応）</title>
+  <!-- Tesseract.js (画像データを外部送信せずブラウザ内だけでOCR実行) -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <style>
-    /* =====================================================================
-       デザインシステム（外部CDN・フォント不使用／スマホ・PC対応）
-       ===================================================================== */
     :root {
-      --bg: #f1f5f9;
+      --bg: #f4f6f9;
       --surface: #ffffff;
-      --surface-alt: #f8fafc;
+      --primary: #0f766e;
+      --primary-hover: #0d625b;
+      --primary-light: #e6f4f1;
+      --accent: #2563eb;
+      --danger: #dc2626;
+      --warning: #d97706;
+      --warning-bg: #fef3c7;
+      --text: #1e293b;
+      --text-muted: #64748b;
       --border: #e2e8f0;
-      --border-strong: #cbd5e1;
-      --text: #0f172a;
-      --text-muted: #475569;
-      --text-subtle: #64748b;
-      --primary: #3730a3;
-      --primary-hover: #312e81;
-      --primary-soft: #eef2ff;
-      --accent: #059669;
-      --accent-soft: #ecfdf5;
-      --accent-border: #a7f3d0;
       --radius: 14px;
-      --radius-sm: 10px;
-      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
-      --shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
-      --bottom-nav-h: 64px;
-      --font-sans: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
+      --shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+      --nav-height: 64px;
     }
 
-    *, *::before, *::after { box-sizing: border-box; }
-    html, body { max-width: 100%; overflow-x: hidden; }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 
     body {
-      margin: 0;
-      font-family: var(--font-sans);
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
       background-color: var(--bg);
       color: var(--text);
       line-height: 1.5;
-      -webkit-font-smoothing: antialiased;
+      padding-bottom: calc(var(--nav-height) + 20px);
     }
 
-    /* ヘッダー */
-    .app-header {
+    /* Header */
+    header {
       background: var(--surface);
       border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
       position: sticky;
       top: 0;
-      z-index: 30;
-      box-shadow: var(--shadow-sm);
-    }
-    .header-inner {
-      max-width: 1440px;
-      margin: 0 auto;
-      padding: 12px 16px;
+      z-index: 40;
       display: flex;
-      flex-wrap: wrap;
-      align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.03);
     }
-    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
-    .brand-icon {
-      width: 38px;
-      height: 38px;
-      border-radius: 10px;
-      background: linear-gradient(135deg, #312e81, #4f46e5);
-      color: #fff;
+
+    .header-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
       display: flex;
       align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
+      gap: 8px;
     }
-    .brand-title { font-size: 15px; font-weight: 800; margin: 0; letter-spacing: -0.01em; line-height: 1.25; }
-    .brand-sub { font-size: 11px; color: var(--text-subtle); margin: 2px 0 0; }
-    .header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 
-    .offline-badge {
+    .badge-local {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 5px 10px;
-      border-radius: 999px;
-      background: var(--accent-soft);
-      border: 1px solid var(--accent-border);
-      color: #065f46;
+      gap: 4px;
+      background: #dcfce7;
+      color: #166534;
       font-size: 11px;
       font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
       white-space: nowrap;
     }
-    .offline-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--accent);
-      box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.2);
+
+    .btn-sample {
+      background: var(--primary-light);
+      color: var(--primary);
+      border: 1px solid #99d5cc;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
     }
 
-    /* ボタン（タップしやすい高さ44px以上を確保） */
+    /* Layout Container */
+    .app-container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    .pane {
+      display: none;
+    }
+    .pane.active {
+      display: block;
+    }
+
+    /* Desktop 2-pane layout */
+    @media (min-width: 1024px) {
+      body { padding-bottom: 32px; }
+      .bottom-nav { display: none !important; }
+      .app-container {
+        display: grid;
+        grid-template-columns: 440px 1fr;
+        gap: 24px;
+        align-items: start;
+      }
+      .pane { display: block !important; }
+      #pane-preview {
+        position: sticky;
+        top: 76px;
+      }
+      #pane-input-and-result {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 20px;
+      }
+      .desktop-stack { display: block !important; margin-bottom: 20px; }
+      .mobile-only-btn { display: none !important; }
+    }
+
+    /* Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+      margin-bottom: 16px;
+    }
+
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--text);
+    }
+
+    /* Upload & Camera Buttons */
+    .upload-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
     .btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 6px;
-      min-height: 44px;
-      padding: 8px 14px;
-      border-radius: var(--radius-sm);
-      font-size: 13px;
-      font-weight: 700;
-      font-family: inherit;
-      cursor: pointer;
-      border: 1px solid var(--border-strong);
-      background: var(--surface);
-      color: var(--text);
-      transition: background 0.15s, border-color 0.15s, transform 0.05s;
-      -webkit-tap-highlight-color: transparent;
-    }
-    .btn:hover { background: var(--surface-alt); border-color: #94a3b8; }
-    .btn:active { transform: translateY(1px); }
-    .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
-    .btn-primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
-    .btn-soft { background: var(--primary-soft); border-color: #c7d2fe; color: var(--primary); }
-    .btn-soft:hover { background: #e0e7ff; }
-    .btn-accent { background: var(--accent); border-color: var(--accent); color: #fff; }
-    .btn-accent:hover { background: #047857; }
-    .btn-sm { min-height: 36px; padding: 6px 10px; font-size: 12px; }
-    .btn-block { width: 100%; }
-
-    /* メインワークスペース（PC: 2ペイン / スマホ: 1カラム＋ボトムナビタブ） */
-    .workspace {
-      max-width: 1440px;
-      margin: 0 auto;
-      padding: 18px;
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
-      gap: 20px;
-      align-items: start;
-    }
-    .left-pane {
-      position: sticky;
-      top: 78px;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-    .right-pane {
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-
-    /* スマホ専用要素はPCでは非表示 */
-    .bottom-nav, .mobile-only { display: none; }
-
-    /* カード */
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow-sm);
-      overflow: hidden;
-    }
-    .card-header {
-      padding: 12px 16px;
-      border-bottom: 1px solid var(--border);
-      background: var(--surface-alt);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .card-title {
+      min-height: 46px;
+      padding: 10px 14px;
+      border-radius: 10px;
       font-size: 14px;
-      font-weight: 800;
-      margin: 0;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .step-pill {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 22px;
-      height: 22px;
-      border-radius: 50%;
-      background: var(--primary);
-      color: #fff;
-      font-size: 11px;
-      font-weight: 800;
-    }
-    .card-body { padding: 16px; }
-
-    /* ファイル選択・カメラ撮影アクション */
-    .upload-actions {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-    }
-    .file-btn {
-      position: relative;
-      overflow: hidden;
-      width: 100%;
-    }
-    .file-btn input[type="file"] {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      opacity: 0;
-      cursor: pointer;
-    }
-    .upload-hint {
-      font-size: 11px;
-      color: var(--text-subtle);
-      margin: 8px 0 0;
-      text-align: center;
-    }
-
-    /* プレビューツールバー & ビューワー */
-    .viewer-toolbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 12px;
-      padding: 8px;
-      background: var(--surface-alt);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-    }
-    .viewer-controls { display: flex; align-items: center; gap: 6px; }
-    .viewer-controls .btn { min-height: 40px; min-width: 44px; padding: 6px 10px; }
-    .zoom-label {
-      font-size: 12px;
-      font-weight: 800;
-      min-width: 46px;
-      text-align: center;
-      font-variant-numeric: tabular-nums;
-    }
-    .viewer-stage {
-      margin-top: 10px;
-      height: 360px;
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      background: #e2e8f0;
-      background-image: linear-gradient(45deg, #cbd5e1 25%, transparent 25%),
-                        linear-gradient(-45deg, #cbd5e1 25%, transparent 25%),
-                        linear-gradient(45deg, transparent 75%, #cbd5e1 75%),
-                        linear-gradient(-45deg, transparent 75%, #cbd5e1 75%);
-      background-size: 16px 16px;
-      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
-      overflow: auto;
-      -webkit-overflow-scrolling: touch;
-      touch-action: pan-x pan-y pinch-zoom;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 12px;
-    }
-    .viewer-stage.hidden { display: none; }
-    #previewImg {
-      max-width: 100%;
-      max-height: 100%;
-      object-fit: contain;
-      transform-origin: center center;
-      transition: transform 0.15s ease;
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
-      border-radius: 4px;
-      background: #fff;
-    }
-    #previewPdf {
-      width: 100%;
-      height: 100%;
+      font-weight: 700;
       border: none;
-      border-radius: 4px;
-      background: #fff;
-    }
-    .file-info {
-      font-size: 11px;
-      color: var(--text-muted);
-      max-width: 180px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      font-weight: 600;
-    }
-
-    /* 折りたたみテキスト抽出パネル */
-    details.extract-panel > summary {
-      list-style: none;
       cursor: pointer;
-      padding: 14px 16px;
-      background: var(--surface-alt);
-      font-size: 13px;
-      font-weight: 800;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-outline { background: var(--surface); color: var(--text); border: 1.5px solid var(--border); }
+    .btn-accent { background: var(--accent); color: #fff; width: 100%; margin-top: 10px; }
+    .btn-accent:disabled { background: #94a3b8; cursor: not-allowed; }
+    .btn-sm { min-height: 36px; padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+
+    /* Preview Box */
+    .preview-box {
+      width: 100%;
+      height: 320px;
+      background: #f1f5f9;
+      border: 2px dashed #cbd5e1;
+      border-radius: 10px;
+      overflow: auto;
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      user-select: none;
+      justify-content: center;
+      position: relative;
     }
-    details.extract-panel > summary::-webkit-details-marker { display: none; }
-    details.extract-panel[open] > summary { border-bottom: 1px solid var(--border); }
-    .paste-area {
-      width: 100%;
-      min-height: 100px;
-      resize: vertical;
-      border: 1px solid var(--border-strong);
-      border-radius: var(--radius-sm);
-      padding: 10px;
-      font-family: inherit;
+    .preview-box img {
+      max-width: 100%;
+      transform-origin: center center;
+      transition: transform 0.2s ease;
+    }
+    .preview-placeholder {
+      text-align: center;
+      color: var(--text-muted);
       font-size: 13px;
-      color: var(--text);
-      background: var(--surface);
+      padding: 16px;
     }
-    .paste-area:focus {
-      outline: none;
-      border-color: var(--primary);
-      box-shadow: 0 0 0 3px rgba(55, 48, 163, 0.14);
+    .preview-toolbar {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+      justify-content: center;
     }
-    .helper-text { font-size: 11px; color: var(--text-subtle); margin: 8px 0 0; line-height: 1.45; }
 
-    /* 結果ダッシュボード（ヒーローカード） */
-    .hero-card {
-      background: linear-gradient(135deg, #0f172a 0%, #312e81 60%, #4338ca 100%);
-      color: #fff;
-      border-radius: var(--radius);
-      padding: 20px;
-      box-shadow: var(--shadow);
-    }
-    .hero-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
-    .hero-label { font-size: 12px; font-weight: 700; color: #c7d2fe; }
-    .hero-value-row { display: flex; align-items: baseline; gap: 8px; margin: 8px 0 6px; }
-    .hero-value { font-size: 40px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
-    .hero-unit { font-size: 18px; font-weight: 700; color: #c7d2fe; }
-    .hero-note { font-size: 12px; color: #e0e7ff; margin: 0; }
-    .hero-metrics {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 10px;
-      margin-top: 16px;
-      padding-top: 14px;
-      border-top: 1px solid rgba(255, 255, 255, 0.18);
-    }
-    .metric-box { background: rgba(255, 255, 255, 0.12); border-radius: var(--radius-sm); padding: 10px 12px; }
-    .metric-label { font-size: 10px; color: #c7d2fe; margin: 0; }
-    .metric-val { font-size: 16px; font-weight: 800; margin: 2px 0 0; font-variant-numeric: tabular-nums; }
-    .metric-sub { font-size: 10px; color: #e0e7ff; margin: 2px 0 0; }
-
-    .warn-banner {
+    /* OCR Progress */
+    .ocr-status {
       margin-top: 12px;
-      padding: 10px 12px;
-      border-radius: var(--radius-sm);
-      background: rgba(245, 158, 11, 0.22);
-      border: 1px solid rgba(251, 191, 36, 0.5);
-      color: #fef3c7;
-      font-size: 11px;
-      line-height: 1.45;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 10px;
+      padding: 12px;
       display: none;
     }
-    .warn-banner.show { display: block; }
-
-    /* フォームセクション（入力欄高さ44px以上） */
-    .form-section + .form-section {
-      margin-top: 18px;
-      padding-top: 16px;
-      border-top: 1px solid var(--border);
+    .ocr-status.visible { display: block; }
+    .progress-bar-bg {
+      width: 100%;
+      height: 8px;
+      background: #dbeafe;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 6px;
     }
-    .section-heading {
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.2s;
+    }
+    .ocr-log {
+      font-size: 12px;
+      color: #1e40af;
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* Raw Text Area */
+    textarea.ocr-raw {
+      width: 100%;
+      min-height: 90px;
+      margin-top: 10px;
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 12px;
+      font-family: monospace;
+      resize: vertical;
+    }
+
+    /* Form Controls */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+    @media (min-width: 600px) {
+      .form-grid-2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+      }
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 5px;
+      color: var(--text);
+    }
+    .form-group .hint {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 400;
+      margin-left: 4px;
+    }
+
+    .input-wrap {
+      display: flex;
+      align-items: center;
+      background: var(--surface);
+      border: 1.5px solid #cbd5e1;
+      border-radius: 10px;
+      overflow: hidden;
+      transition: border-color 0.15s;
+    }
+    .input-wrap:focus-within {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
+    }
+    .input-wrap input, .input-wrap select {
+      flex: 1;
+      width: 100%;
+      min-height: 46px;
+      padding: 10px 12px;
+      border: none;
+      outline: none;
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text);
+      background: transparent;
+      text-align: right;
+    }
+    .input-wrap select { text-align: left; font-weight: 600; font-size: 14px; }
+    .input-unit {
+      padding: 0 12px 0 4px;
+      font-size: 13px;
+      color: var(--text-muted);
+      font-weight: 600;
+      user-select: none;
+    }
+
+    .btn-sign-toggle {
+      min-width: 48px;
+      min-height: 46px;
+      border: none;
+      border-right: 1px solid var(--border);
+      background: #f1f5f9;
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--primary);
+      cursor: pointer;
+    }
+    .btn-sign-toggle.negative {
+      background: #fee2e2;
+      color: var(--danger);
+    }
+
+    .note-badge {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--warning-bg);
+      color: #92400e;
+    }
+
+    .section-divider {
       font-size: 13px;
       font-weight: 800;
       color: var(--primary);
-      margin: 0 0 12px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
+      border-left: 4px solid var(--primary);
+      padding-left: 8px;
+      margin: 18px 0 12px;
     }
-    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-    .field label {
+
+    /* Result Dashboard */
+    .hero-result {
+      background: linear-gradient(135deg, #0f766e 0%, #115e59 100%);
+      color: #fff;
+      border-radius: var(--radius);
+      padding: 22px 18px;
+      text-align: center;
+      margin-bottom: 16px;
+      box-shadow: 0 6px 20px rgba(15, 118, 110, 0.22);
+    }
+    .hero-label {
+      font-size: 13px;
+      opacity: 0.9;
+      font-weight: 600;
+    }
+    .hero-amount {
+      font-size: 40px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin: 6px 0;
+    }
+    .hero-sub {
+      font-size: 12px;
+      opacity: 0.85;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .kpi-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .kpi-label { font-size: 11px; color: var(--text-muted); font-weight: 600; }
+    .kpi-value { font-size: 18px; font-weight: 800; margin-top: 2px; color: var(--text); }
+
+    table.detail-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    table.detail-table th, table.detail-table td {
+      padding: 9px 6px;
+      border-bottom: 1px solid var(--border);
+    }
+    table.detail-table th {
+      text-align: left;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+    table.detail-table td {
+      text-align: right;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    table.detail-table tr.total-row th,
+    table.detail-table tr.total-row td {
+      background: var(--primary-light);
+      color: var(--primary);
+      font-weight: 800;
+      border-bottom: none;
+    }
+
+    /* Bottom Navigation (Mobile) */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: var(--nav-height);
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      z-index: 50;
+      box-shadow: 0 -2px 10px rgba(0,0,0,0.04);
+    }
+    .nav-btn {
+      background: none;
+      border: none;
       display: flex;
+      flex-direction: column;
       align-items: center;
-      justify-content: space-between;
+      justify-content: center;
+      gap: 3px;
       font-size: 12px;
       font-weight: 700;
       color: var(--text-muted);
-      margin-bottom: 5px;
-    }
-    .input-wrap { position: relative; display: flex; align-items: center; }
-    .input-wrap input, .field select {
-      width: 100%;
-      min-height: 44px;
-      padding: 10px 32px 10px 12px;
-      border: 1px solid var(--border-strong);
-      border-radius: var(--radius-sm);
-      font-size: 15px;
-      font-weight: 700;
-      font-family: inherit;
-      color: var(--text);
-      background: var(--surface);
-      text-align: right;
-      font-variant-numeric: tabular-nums;
-      transition: border-color 0.15s, box-shadow 0.15s;
-    }
-    .field select { text-align: left; padding-right: 12px; font-weight: 600; font-size: 14px; }
-    .input-wrap input:focus, .field select:focus {
-      outline: none;
-      border-color: var(--primary);
-      box-shadow: 0 0 0 3px rgba(55, 48, 163, 0.14);
-    }
-    .input-wrap .unit {
-      position: absolute;
-      right: 10px;
-      font-size: 12px;
-      color: var(--text-subtle);
-      pointer-events: none;
-    }
-    .field-hint { font-size: 11px; color: var(--text-subtle); margin-top: 4px; }
-    .highlight-field input { background: var(--primary-soft); border-color: #a5b4fc; }
-    .sign-toggle-row { display: flex; gap: 8px; align-items: stretch; }
-    .sign-toggle-row .input-wrap { flex: 1; min-width: 0; }
-    .sign-btn {
-      min-width: 68px;
-      min-height: 44px;
-      padding: 0 10px;
-      font-size: 13px;
-      font-weight: 800;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border-strong);
-      background: var(--surface-alt);
-      color: var(--text);
       cursor: pointer;
-      white-space: nowrap;
-      flex-shrink: 0;
     }
-    .sign-btn.is-minus { background: #fef2f2; border-color: #fca5a5; color: #b91c1c; }
-    .note-badge {
-      display: inline-block;
-      margin-top: 4px;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-size: 10.5px;
-      font-weight: 700;
-      background: #fef3c7;
-      color: #92400e;
-      border: 1px solid #fcd34d;
+    .nav-btn.active {
+      color: var(--primary);
+      background: #f0fdfa;
     }
-
-    /* 詳細テーブル＆タブ */
-    .tabs { display: flex; border-bottom: 1px solid var(--border); background: var(--surface-alt); }
-    .tab-btn {
-      flex: 1;
-      min-height: 44px;
-      padding: 10px 6px;
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--text-subtle);
-      background: transparent;
-      border: none;
-      border-bottom: 2px solid transparent;
-      cursor: pointer;
-      font-family: inherit;
-    }
-    .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); background: var(--surface); }
-    .tab-panel { display: none; padding: 14px 16px; }
-    .tab-panel.active { display: block; }
-
-    .detail-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-    .detail-table th, .detail-table td { padding: 8px 6px; border-bottom: 1px solid var(--border); }
-    .detail-table th { text-align: left; font-weight: 600; color: var(--text-muted); }
-    .detail-table td { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .detail-table tr.row-sub th { padding-left: 16px; font-weight: 500; color: var(--text-subtle); }
-    .detail-table tr.row-sub td { font-weight: 600; color: var(--text-subtle); }
-    .detail-table tr.row-total { background: var(--primary-soft); }
-    .detail-table tr.row-total th, .detail-table tr.row-total td { color: var(--primary); font-weight: 800; border-bottom: none; }
-    .val-minus { color: var(--accent); }
-
-    /* トースト通知 */
-    .toast {
-      position: fixed;
-      bottom: 20px;
-      right: 20px;
-      z-index: 100;
-      background: #0f172a;
-      color: #fff;
-      padding: 12px 16px;
-      border-radius: 10px;
-      font-size: 12px;
-      font-weight: 600;
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.28);
-      opacity: 0;
-      transform: translateY(10px);
-      pointer-events: none;
-      transition: opacity 0.2s, transform 0.2s;
-      max-width: calc(100vw - 32px);
-    }
-    .toast.show { opacity: 1; transform: translateY(0); }
-
-    /* フッター */
-    .app-footer {
-      max-width: 1440px;
-      margin: 0 auto;
-      padding: 10px 16px 28px;
-      font-size: 11px;
-      color: var(--text-subtle);
-      text-align: center;
-    }
-
-    /* =====================================================================
-       スマホ・タブレット幅（1023px以下）：1カラム＋ボトムナビゲーション
-       ===================================================================== */
-    @media (max-width: 1023px) {
-      body { padding-bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom) + 12px); }
-      .workspace { grid-template-columns: 1fr; padding: 12px; gap: 12px; }
-      .left-pane { position: static; }
-      .mobile-only { display: block; }
-      .toast { bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom) + 12px); left: 16px; right: 16px; text-align: center; }
-      .app-footer { padding-bottom: 18px; }
-
-      /* タブに応じたセクション表示切り替え */
-      body[data-mobile-tab="preview"] .pane-form,
-      body[data-mobile-tab="preview"] .pane-result { display: none; }
-
-      body[data-mobile-tab="input"] .left-pane,
-      body[data-mobile-tab="input"] .pane-result { display: none; }
-
-      body[data-mobile-tab="result"] .left-pane,
-      body[data-mobile-tab="result"] .pane-form { display: none; }
-
-      /* 固定ボトムナビゲーション */
-      .bottom-nav {
-        position: fixed;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        z-index: 50;
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        background: rgba(255, 255, 255, 0.96);
-        backdrop-filter: blur(8px);
-        border-top: 1px solid var(--border);
-        padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
-        box-shadow: 0 -4px 14px rgba(15, 23, 42, 0.08);
-      }
-      .bnav-btn {
-        border: none;
-        background: transparent;
-        color: var(--text-subtle);
-        font-family: inherit;
-        font-size: 11px;
-        font-weight: 700;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 3px;
-        min-height: 50px;
-        border-radius: 10px;
-        cursor: pointer;
-        -webkit-tap-highlight-color: transparent;
-      }
-      .bnav-btn.active {
-        color: var(--primary);
-        background: var(--primary-soft);
-      }
-      .bnav-btn svg { width: 20px; height: 20px; }
-    }
-
-    @media (max-width: 600px) {
-      .upload-actions, .grid-2, .grid-3, .hero-metrics { grid-template-columns: 1fr; }
-      .hero-value { font-size: 34px; }
-      .viewer-stage { height: 320px; }
-    }
+    .nav-icon { font-size: 18px; line-height: 1; }
   </style>
 </head>
-<body data-mobile-tab="input">
+<body>
 
-  <!-- ヘッダー -->
-  <header class="app-header">
-    <div class="header-inner">
-      <div class="brand">
-        <div class="brand-icon" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="4" y="2" width="16" height="20" rx="2"></rect>
-            <line x1="8" y1="6" x2="16" y2="6"></line>
-            <line x1="8" y1="11" x2="10" y2="11"></line>
-            <line x1="14" y1="11" x2="16" y2="11"></line>
-            <line x1="8" y1="15" x2="10" y2="15"></line>
-            <line x1="14" y1="15" x2="16" y2="15"></line>
-          </svg>
+<header>
+  <div class="header-title">
+    <span>ふるさと納税シミュレーター</span>
+  </div>
+  <div style="display:flex; align-items:center; gap:8px;">
+    <span class="badge-local">🔒 画像送信なし</span>
+    <button type="button" class="btn-sample" id="btnSample">サンプル</button>
+  </div>
+</header>
+
+<div class="app-container">
+
+  <!-- 左ペイン / タブ1: 原本プレビュー & 端末内OCR -->
+  <section id="pane-preview" class="pane active">
+    <div class="card">
+      <div class="card-title">
+        <span>1. 源泉徴収票の読み込み（端末内OCR）</span>
+      </div>
+
+      <div class="upload-actions">
+        <label class="btn btn-primary" style="cursor:pointer;">
+          <span>📷 カメラで撮影</span>
+          <input type="file" id="cameraInput" accept="image/*" capture="environment" style="display:none;">
+        </label>
+        <label class="btn btn-outline" style="cursor:pointer;">
+          <span>🖼 画像を選択</span>
+          <input type="file" id="fileInput" accept="image/*" style="display:none;">
+        </label>
+      </div>
+
+      <div class="preview-box" id="previewBox">
+        <div class="preview-placeholder" id="previewPlaceholder">
+          源泉徴収票の写真または<br>PDFのスクリーンショットを選択してください。<br><br>
+          <small>※画像は外部サーバーに一切送信されず、<br>スマホ・PCのブラウザ内だけで文字認識します。</small>
         </div>
-        <div>
-          <h1 class="brand-title">ふるさと納税上限額シミュレーター</h1>
-          <p class="brand-sub">源泉徴収票対応・スマホ最適化・完全ローカル処理</p>
+        <img id="previewImage" style="display:none;" alt="源泉徴収票プレビュー">
+      </div>
+
+      <div class="preview-toolbar">
+        <button type="button" class="btn btn-outline btn-sm" id="btnZoomOut">－ 縮小</button>
+        <button type="button" class="btn btn-outline btn-sm" id="btnZoomReset">1:1</button>
+        <button type="button" class="btn btn-outline btn-sm" id="btnZoomIn">＋ 拡大</button>
+        <button type="button" class="btn btn-outline btn-sm" id="btnRotate">↻ 回転</button>
+      </div>
+
+      <button type="button" class="btn btn-accent" id="btnRunOcr" disabled>
+        ✨ この画像を自動読み取り（端末内OCR）
+      </button>
+
+      <div class="ocr-status" id="ocrStatus">
+        <div class="ocr-log">
+          <span id="ocrStatusText">準備中...</span>
+          <span id="ocrPercent">0%</span>
+        </div>
+        <div class="progress-bar-bg">
+          <div class="progress-bar-fill" id="ocrProgressBar"></div>
         </div>
       </div>
 
-      <div class="header-actions">
-        <span class="offline-badge">
-          <span class="offline-dot"></span>完全オフライン動作（外部送信なし）
-        </span>
-        <button type="button" class="btn btn-soft btn-sm" id="btnSample">サンプルで試す</button>
-        <button type="button" class="btn btn-sm" id="btnReset">リセット</button>
-      </div>
+      <details style="margin-top:14px;">
+        <summary style="font-size:12px; font-weight:700; color:var(--text-muted); cursor:pointer;">
+          抽出テキストの確認・手動貼り付け（PDF文字コピー用）
+        </summary>
+        <textarea class="ocr-raw" id="rawOcrText" placeholder="OCRで読み取った文字や、PDFからコピーした文字がここに入ります。"></textarea>
+        <button type="button" class="btn btn-outline btn-sm" id="btnParseText" style="width:100%; margin-top:6px;">
+          テキストから金額を再抽出してフォームに反映
+        </button>
+      </details>
+
+      <button type="button" class="btn btn-primary mobile-only-btn" style="width:100%; margin-top:14px;" onclick="switchTab('input')">
+        次へ：入力内容を確認する →
+      </button>
     </div>
-  </header>
+  </section>
 
-  <!-- メインワークスペース -->
-  <main class="workspace">
+  <!-- 右ペイン（PCでは入力と結果を縦並び） -->
+  <div id="pane-input-and-result">
 
-    <!-- 左ペイン：原本プレビュー＆テキスト抽出 -->
-    <section class="left-pane" aria-label="原本プレビューとテキスト抽出">
+    <!-- タブ2: 入力フォーム -->
+    <section id="pane-input" class="pane desktop-stack">
       <div class="card">
-        <div class="card-header">
-          <h2 class="card-title"><span class="step-pill">1</span>原本プレビュー（画像 / PDF）</h2>
-          <span class="file-info" id="fileNameLabel">未選択</span>
+        <div class="card-title">
+          <span>2. 金額の確認・編集</span>
+          <button type="button" class="btn btn-outline btn-sm" id="btnReset">リセット</button>
         </div>
-        <div class="card-body">
-          <div class="upload-actions">
-            <div class="btn btn-primary file-btn">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-              ファイルを選択（画像/PDF）
-              <input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp,application/pdf,.pdf">
-            </div>
-            <div class="btn btn-soft file-btn">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-              カメラで撮影
-              <input type="file" id="cameraInput" accept="image/*" capture="environment">
+
+        <div class="section-divider" style="margin-top:4px;">源泉徴収票の基本項目</div>
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="grossIncome">支払金額（年収）</label>
+            <div class="input-wrap">
+              <input type="text" inputmode="numeric" id="grossIncome" value="0">
+              <span class="input-unit">円</span>
             </div>
           </div>
-          <p class="upload-hint">選択・撮影したファイルは端末内のみで表示され、外部へ送信されません。</p>
-
-          <div class="viewer-toolbar">
-            <div class="viewer-controls">
-              <button type="button" class="btn" id="btnZoomOut" title="縮小">－</button>
-              <span class="zoom-label" id="zoomLabel">100%</span>
-              <button type="button" class="btn" id="btnZoomIn" title="拡大">＋</button>
-              <button type="button" class="btn" id="btnZoomReset" title="リセット">1:1</button>
-            </div>
-            <div class="viewer-controls">
-              <button type="button" class="btn" id="btnRotateLeft" title="左へ90度回転">↺ 90°</button>
-              <button type="button" class="btn" id="btnRotateRight" title="右へ90度回転">↻ 90°</button>
-              <button type="button" class="btn" id="btnClearFile" title="クリア">クリア</button>
+          <div class="form-group">
+            <label for="salaryIncomeAfter">給与所得控除後の金額</label>
+            <div class="input-wrap">
+              <input type="text" inputmode="numeric" id="salaryIncomeAfter" value="0">
+              <span class="input-unit">円</span>
             </div>
           </div>
-
-          <div class="viewer-stage hidden" id="viewerStage">
-            <img id="previewImg" alt="源泉徴収票プレビュー" style="display:none;">
-            <iframe id="previewPdf" title="PDFプレビュー" style="display:none;"></iframe>
+          <div class="form-group">
+            <label for="totalDeduction">所得控除の額の合計額</label>
+            <div class="input-wrap">
+              <input type="text" inputmode="numeric" id="totalDeduction" value="0">
+              <span class="input-unit">円</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="withheldTax">源泉徴収税額</label>
+            <div class="input-wrap">
+              <input type="text" inputmode="numeric" id="withheldTax" value="0">
+              <span class="input-unit">円</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="socialInsurance">社会保険料等の金額</label>
+            <div class="input-wrap">
+              <input type="text" inputmode="numeric" id="socialInsurance" value="0">
+              <span class="input-unit">円</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="lifeInsurance">生命保険料の控除額<span class="hint">（所得税用）</span></label>
+            <div class="input-wrap">
+              <input type="text" inputmode="numeric" id="lifeInsurance" value="0">
+              <span class="input-unit">円</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="earthquakeInsurance">地震保険料の控除額<span class="hint">（所得税用）</span></label>
+            <div class="input-wrap">
+              <input type="text" inputmode="numeric" id="earthquakeInsurance" value="0">
+              <span class="input-unit">円</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="spouseDeduction">配偶者(特別)控除<span class="hint">（所得税用）</span></label>
+            <div class="input-wrap">
+              <input type="text" inputmode="numeric" id="spouseDeduction" value="0">
+              <span class="input-unit">円</span>
+            </div>
           </div>
         </div>
-      </div>
 
-      <!-- 折りたたみテキスト自動抽出パネル -->
-      <div class="card">
-        <details class="extract-panel">
-          <summary>
-            <span>PDFテキスト等から自動抽出（ローカル解析）</span>
-            <span style="color:var(--primary);font-size:12px;">開く ▼</span>
-          </summary>
-          <div class="card-body">
-            <textarea
-              id="pasteText"
-              class="paste-area"
-              placeholder="電子交付された源泉徴収票PDFからコピーしたテキストを貼り付けてください。&#10;例：支払金額 6,500,000 / 給与所得控除後の金額 4,760,000 / 社会保険料等の金額 960,000"
-            ></textarea>
-            <button type="button" class="btn btn-primary btn-block" id="btnParseText" style="margin-top:10px;">
-              テキストから自動抽出して反映
-            </button>
-            <p class="helper-text">
-              正規表現による完全ローカル解析です。抽出後は必ず原本の数値と照合してください。
-            </p>
+        <div class="section-divider">副収入（黒字・赤字）</div>
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="sideIncomeType">所得区分</label>
+            <div class="input-wrap">
+              <select id="sideIncomeType">
+                <option value="business">事業・不動産所得（損益通算あり）</option>
+                <option value="misc">雑所得（赤字は0円扱い）</option>
+              </select>
+            </div>
           </div>
-        </details>
+          <div class="form-group">
+            <label for="sideIncome">副収入の所得額<span class="hint">（経費差引後）</span></label>
+            <div class="input-wrap">
+              <button type="button" class="btn-sign-toggle" id="btnSideSign" title="プラス・マイナス切り替え">＋</button>
+              <input type="text" inputmode="text" id="sideIncome" value="0">
+              <span class="input-unit">円</span>
+            </div>
+            <div id="sideIncomeNotice" class="note-badge" style="display:none;">
+              ※雑所得の赤字は給与所得と損益通算できないため「0円」として計算されます
+            </div>
+          </div>
+        </div>
+
+        <div class="section-divider">年末調整以外の控除・住宅ローン</div>
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="medicalDeduction">医療費控除</label>
+            <div class="input-wrap">
+              <input type="text" inputmode="numeric" id="medicalDeduction" value="0">
+              <span class="input-unit">円</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="idecoDeduction">追加のiDeCo・小規模企業共済等</label>
+            <div class="input-wrap">
+              <input type="text" inputmode="numeric" id="idecoDeduction" value="0">
+              <span class="input-unit">円</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="housingLoanCredit">住宅ローン控除額</label>
+            <div class="input-wrap">
+              <input type="text" inputmode="numeric" id="housingLoanCredit" value="0">
+              <span class="input-unit">円</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="housingLoanLimitType">住民税の住宅ローン上限区分</label>
+            <div class="input-wrap">
+              <select id="housingLoanLimitType">
+                <option value="97500">97,500円（一般・現行）</option>
+                <option value="136500">136,500円（消費税8%/10%特定取得）</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <button type="button" class="btn btn-primary mobile-only-btn" style="width:100%; margin-top:18px;" onclick="switchTab('result')">
+          計算結果を見る →
+        </button>
       </div>
     </section>
 
-    <!-- 右ペイン：結果ダッシュボード＆入力フォーム -->
-    <section class="right-pane">
+    <!-- タブ3: 計算結果 -->
+    <section id="pane-result" class="pane desktop-stack">
+      <div class="hero-result">
+        <div class="hero-label">ふるさと納税 控除上限額（目安）</div>
+        <div class="hero-amount" id="resFurusatoLimit">0 円</div>
+        <div class="hero-sub">自己負担2,000円を除いた全額控除の最大額（精密計算）</div>
+      </div>
 
-      <!-- 結果ダッシュボード -->
-      <div class="pane-result" style="display:flex;flex-direction:column;gap:16px;">
-        <div class="hero-card">
-          <div class="hero-top">
-            <span class="hero-label">ふるさと納税 控除上限額（目安・自己負担2,000円）</span>
-            <button type="button" class="btn btn-sm" id="btnCopyResult" style="background:rgba(255,255,255,0.16);border-color:rgba(255,255,255,0.32);color:#fff;">
-              結果をテキストでコピー
-            </button>
-          </div>
-          <div class="hero-value-row">
-            <span class="hero-value" id="resFurusatoLimit">0</span>
-            <span class="hero-unit">円</span>
-          </div>
-          <p class="hero-note">
-            二分探索による精密シミュレーション値（安全側1,000円未満切捨）。特例分控除上限：所得割額の20%。
-          </p>
-
-          <div class="warn-banner" id="housingWarnBanner">
-            ※ 住宅ローン控除の適用があります。確定申告を行うと所得税側で控除が引ききれず上限額が下がる場合があるため、<strong>ワンストップ特例制度</strong>の利用が有利になりやすいです。
-          </div>
-
-          <div class="hero-metrics">
-            <div class="metric-box">
-              <p class="metric-label">所得税からの控除（目安）</p>
-              <p class="metric-val"><span id="resDedIncome">0</span> 円</p>
-              <p class="metric-sub">限界税率（復興税込）: <span id="resEffRate">5.105%</span></p>
-            </div>
-            <div class="metric-box">
-              <p class="metric-label">住民税 基本分控除</p>
-              <p class="metric-val"><span id="resDedBasic">0</span> 円</p>
-              <p class="metric-sub">控除対象 × 10%</p>
-            </div>
-            <div class="metric-box">
-              <p class="metric-label">住民税 特例分控除</p>
-              <p class="metric-val"><span id="resDedSpecial">0</span> 円</p>
-              <p class="metric-sub">上限: <span id="resSpecialCap">0</span> 円</p>
-            </div>
-          </div>
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">所得税＋復興特別所得税</div>
+          <div class="kpi-value" id="resIncomeTax">0 円</div>
         </div>
-
-        <!-- 詳細テーブル -->
-        <div class="card">
-          <div class="tabs" role="tablist">
-            <button type="button" class="tab-btn active" data-tab="furusato">控除内訳</button>
-            <button type="button" class="tab-btn" data-tab="income">所得税 詳細</button>
-            <button type="button" class="tab-btn" data-tab="resident">住民税 詳細</button>
-          </div>
-
-          <div class="tab-panel active" id="panel-furusato">
-            <table class="detail-table">
-              <tr><th>寄付額（上限目安）</th><td id="dtLimitTotal">0 円</td></tr>
-              <tr><th>自己負担額</th><td>2,000 円</td></tr>
-              <tr>
-                <th>副収入の反映額<div id="dtSideNote" style="font-size:10.5px;font-weight:500;color:var(--text-subtle);"></div></th>
-                <td id="dtSideIncome">0 円</td>
-              </tr>
-              <tr><th>所得税からの控除</th><td class="val-minus" id="dtDedIncome">0 円</td></tr>
-              <tr><th>住民税 基本分からの控除</th><td class="val-minus" id="dtDedBasic">0 円</td></tr>
-              <tr><th>住民税 特例分からの控除</th><td class="val-minus" id="dtDedSpecial">0 円</td></tr>
-              <tr class="row-total"><th>特例分控除上限（所得割×20%）</th><td id="dtSpecialCap">0 円</td></tr>
-            </table>
-          </div>
-
-          <div class="tab-panel" id="panel-income">
-            <table class="detail-table">
-              <tr><th>給与所得控除後の金額</th><td id="dtItSalary">0 円</td></tr>
-              <tr><th>副収入の反映額</th><td id="dtItSideIncome">0 円</td></tr>
-              <tr><th>所得控除 合計額（所得税）</th><td class="val-minus" id="dtItDeduction">-0 円</td></tr>
-              <tr><th>課税総所得金額（千円未満切捨）</th><td id="dtItTaxable">0 円</td></tr>
-              <tr><th>適用税率（超過累進税率）</th><td id="dtItRate">5%</td></tr>
-              <tr><th>算出所得税額</th><td id="dtItRawTax">0 円</td></tr>
-              <tr><th>住宅ローン控除（所得税分）</th><td class="val-minus" id="dtItHousing">-0 円</td></tr>
-              <tr><th>復興特別所得税（2.1%）</th><td id="dtItSurtax">0 円</td></tr>
-              <tr class="row-total"><th>年税額（100円未満切捨）</th><td id="dtItFinal">0 円</td></tr>
-            </table>
-          </div>
-
-          <div class="tab-panel" id="panel-resident">
-            <table class="detail-table">
-              <tr><th>給与所得控除後の金額</th><td id="dtRtSalary">0 円</td></tr>
-              <tr><th>副収入の反映額</th><td id="dtRtSideIncome">0 円</td></tr>
-              <tr><th>所得控除 合計額（住民税）</th><td class="val-minus" id="dtRtDeduction">-0 円</td></tr>
-              <tr class="row-sub"><th>うち人的控除差額</th><td id="dtRtPersonalDiff">0 円</td></tr>
-              <tr><th>課税標準額（千円未満切捨）</th><td id="dtRtTaxable">0 円</td></tr>
-              <tr><th>所得割額（10%）</th><td id="dtRtRawIncome">0 円</td></tr>
-              <tr><th>調整控除額</th><td class="val-minus" id="dtRtAdjust">-0 円</td></tr>
-              <tr><th>住宅ローン控除（住民税引継分）</th><td class="val-minus" id="dtRtHousing">-0 円</td></tr>
-              <tr><th>均等割（5,000円）＋森林環境税（1,000円）</th><td id="dtRtPerCapita">0 円</td></tr>
-              <tr class="row-total"><th>住民税 年間合計額</th><td id="dtRtFinal">0 円</td></tr>
-            </table>
-          </div>
+        <div class="kpi-card">
+          <div class="kpi-label">住民税（所得割額）</div>
+          <div class="kpi-value" id="resResidentTax">0 円</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">所得税 課税所得</div>
+          <div class="kpi-value" id="resTaxableIncome">0 円</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">住民税 課税所得</div>
+          <div class="kpi-value" id="resResTaxableIncome">0 円</div>
         </div>
       </div>
 
-      <!-- 入力フォーム -->
-      <div class="card pane-form">
-        <div class="card-header">
-          <h2 class="card-title"><span class="step-pill">2</span>源泉徴収票の数値入力</h2>
-          <button type="button" class="btn btn-soft btn-sm" id="btnAutoSalary">給与所得を自動計算</button>
+      <div class="card">
+        <div class="card-title">
+          <span>3. 計算内訳</span>
+          <button type="button" class="btn btn-outline btn-sm" id="btnCopyResult">結果をコピー</button>
         </div>
-        <div class="card-body">
-          <form id="taxForm" autocomplete="off">
 
-            <div class="form-section">
-              <div class="section-heading"><span>基本収入・控除合計</span></div>
-              <div class="grid-2">
-                <div class="field">
-                  <label for="grossIncome">支払金額（給与収入）</label>
-                  <div class="input-wrap">
-                    <input type="text" inputmode="numeric" id="grossIncome" class="money" value="0">
-                    <span class="unit">円</span>
-                  </div>
-                </div>
-                <div class="field">
-                  <label for="salaryAfterDeduction">給与所得控除後の金額</label>
-                  <div class="input-wrap">
-                    <input type="text" inputmode="numeric" id="salaryAfterDeduction" class="money" value="0">
-                    <span class="unit">円</span>
-                  </div>
-                </div>
-                <div class="field">
-                  <label for="totalDeductionSlip">所得控除の額の合計額（参考）</label>
-                  <div class="input-wrap">
-                    <input type="text" inputmode="numeric" id="totalDeductionSlip" class="money" value="0">
-                    <span class="unit">円</span>
-                  </div>
-                </div>
-                <div class="field">
-                  <label for="basicDeduction">基礎控除（所得税）</label>
-                  <div class="input-wrap">
-                    <input type="text" inputmode="numeric" id="basicDeduction" class="money" value="480,000">
-                    <span class="unit">円</span>
-                  </div>
-                  <p class="field-hint">住民税側は自動で43万円で計算</p>
-                </div>
-              </div>
-            </div>
-
-            <div class="form-section">
-              <div class="section-heading"><span>社会保険料・保険料・共済控除</span></div>
-              <div class="grid-2">
-                <div class="field">
-                  <label for="socialInsurance">社会保険料等の金額</label>
-                  <div class="input-wrap">
-                    <input type="text" inputmode="numeric" id="socialInsurance" class="money" value="0">
-                    <span class="unit">円</span>
-                  </div>
-                </div>
-                <div class="field">
-                  <label for="smallBusinessAid">小規模企業共済等掛金（iDeCo等）</label>
-                  <div class="input-wrap">
-                    <input type="text" inputmode="numeric" id="smallBusinessAid" class="money" value="0">
-                    <span class="unit">円</span>
-                  </div>
-                </div>
-                <div class="field">
-                  <label for="lifeInsIt">生命保険料控除（所得税用）</label>
-                  <div class="input-wrap">
-                    <input type="text" inputmode="numeric" id="lifeInsIt" class="money" value="0">
-                    <span class="unit">円</span>
-                  </div>
-                </div>
-                <div class="field">
-                  <label for="lifeInsRt">生命保険料控除（住民税用・上限7万）</label>
-                  <div class="input-wrap">
-                    <input type="text" inputmode="numeric" id="lifeInsRt" class="money" value="0">
-                    <span class="unit">円</span>
-                  </div>
-                </div>
-                <div class="field">
-                  <label for="eqInsIt">地震保険料控除（所得税用）</label>
-                  <div class="input-wrap">
-                    <input type="text" inputmode="numeric" id="eqInsIt" class="money" value="0">
-                    <span class="unit">円</span>
-                  </div>
-                </div>
-                <div class="field">
-                  <label for="eqInsRt">地震保険料控除（住民税用・上限2.5万）</label>
-                  <div class="input-wrap">
-                    <input type="text" inputmode="numeric" id="eqInsRt" class="money" value="0">
-                    <span class="unit">円</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div class="form-section">
-              <div class="section-heading"><span>配偶者・扶養・人的控除区分</span></div>
-              <div class="grid-2">
-                <div class="field">
-                  <label for="spouseDeduction">配偶者（特別）控除額（所得税）</label>
-                  <div class="input-wrap">
-                    <input type="text" inputmode="numeric" id="spouseDeduction" class="money" value="0">
-                    <span class="unit">円</span>
-                  </div>
-                </div>
-                <div class="field">
-                  <label for="spouseType">配偶者控除 区分</label>
-                  <select id="spouseType">
-                    <option value="none">なし</option>
-                    <option value="general">一般（38万 / 住民33万）</option>
-                    <option value="elderly">老人（48万 / 住民38万）</option>
-                    <option value="special">配偶者特別控除（差額自動）</option>
-                  </select>
-                </div>
-              </div>
-
-              <div class="grid-3" style="margin-top:10px;">
-                <div class="field">
-                  <label for="depGeneral">一般扶養</label>
-                  <div class="input-wrap">
-                    <input type="number" inputmode="numeric" min="0" max="20" id="depGeneral" value="0">
-                    <span class="unit">人</span>
-                  </div>
-                </div>
-                <div class="field">
-                  <label for="depSpecific">特定扶養</label>
-                  <div class="input-wrap">
-                    <input type="number" inputmode="numeric" min="0" max="20" id="depSpecific" value="0">
-                    <span class="unit">人</span>
-                  </div>
-                </div>
-                <div class="field">
-                  <label for="depElderly">老人扶養</label>
-                  <div class="input-wrap">
-                    <input type="number" inputmode="numeric" min="0" max="20" id="depElderly" value="0">
-                    <span class="unit">人</span>
-                  </div>
-                </div>
-              </div>
-
-              <div class="grid-2" style="margin-top:10px;">
-                <div class="field">
-                  <label for="disabilityDeduction">障害者控除（所得税合計）</label>
-                  <div class="input-wrap">
-                    <input type="text" inputmode="numeric" id="disabilityDeduction" class="money" value="0">
-                    <span class="unit">円</span>
-                  </div>
-                </div>
-                <div class="field">
-                  <label for="otherPersonal">ひとり親・寡婦・勤労学生</label>
-                  <select id="otherPersonal">
-                    <option value="none">該当なし</option>
-                    <option value="singleParent">ひとり親（35万 / 住民30万）</option>
-                    <option value="widow">寡婦（27万 / 住民26万）</option>
-                    <option value="student">勤労学生（27万 / 住民26万）</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            <div class="form-section">
-              <div class="section-heading"><span>住宅ローン控除・追加控除</span></div>
-              <div class="grid-2">
-                <div class="field">
-                  <label for="housingLoan">住宅借入金等特別控除の額</label>
-                  <div class="input-wrap">
-                    <input type="text" inputmode="numeric" id="housingLoan" class="money" value="0">
-                    <span class="unit">円</span>
-                  </div>
-                </div>
-                <div class="field">
-                  <label for="housingRtCap">住民税引継の上限区分</label>
-                  <select id="housingRtCap">
-                    <option value="97500">上限 97,500円（標準）</option>
-                    <option value="136500">上限 136,500円（旧消費税枠）</option>
-                  </select>
-                </div>
-                <div class="field highlight-field" style="grid-column: 1 / -1;">
-                  <label for="additionalDeduction">追加控除（医療費控除・年末調整外のiDeCo等）</label>
-                  <div class="input-wrap">
-                    <input type="text" inputmode="numeric" id="additionalDeduction" class="money" value="0">
-                    <span class="unit">円</span>
-                  </div>
-                  <p class="field-hint">所得税・住民税の双方から差し引いて再計算します。</p>
-                </div>
-              </div>
-            </div>
-
-            <div class="form-section">
-              <div class="section-heading"><span>副収入・その他の所得（確定申告分）</span></div>
-              <div class="grid-2">
-                <div class="field">
-                  <label for="sideIncomeType">所得区分</label>
-                  <select id="sideIncomeType">
-                    <option value="business">事業所得・不動産所得（損益通算あり）</option>
-                    <option value="misc">雑所得（赤字は損益通算不可・0円扱い）</option>
-                  </select>
-                </div>
-                <div class="field">
-                  <label for="sideIncome">副収入（経費差引後の所得金額）</label>
-                  <div class="sign-toggle-row">
-                    <button type="button" class="sign-btn" id="btnToggleSideSign" title="プラス・マイナス切り替え">＋ / －</button>
-                    <div class="input-wrap">
-                      <input type="text" inputmode="text" id="sideIncome" class="signed-money" value="0" placeholder="例: -300000 または 500000">
-                      <span class="unit">円</span>
-                    </div>
-                  </div>
-                  <p class="field-hint">黒字はプラス、赤字はマイナスで入力できます。</p>
-                  <div id="sideIncomeBadgeWrap"></div>
-                </div>
-              </div>
-            </div>
-
-            <!-- スマホ用「結果を見る」ボタン -->
-            <div class="mobile-only" style="margin-top:18px;">
-              <button type="button" class="btn btn-accent btn-block" id="btnShowResult">
-                結果を見る（上限額を確認）
-              </button>
-            </div>
-
-          </form>
-        </div>
+        <table class="detail-table">
+          <tbody>
+            <tr><th>給与所得控除後の金額</th><td id="dtSalaryAfter">0 円</td></tr>
+            <tr><th>副収入（損益通算反映額）</th><td id="dtSideIncome">0 円</td></tr>
+            <tr class="total-row"><th>総所得金額</th><td id="dtTotalIncome">0 円</td></tr>
+            <tr><th>所得税 所得控除合計</th><td id="dtIncDeduction">0 円</td></tr>
+            <tr><th>所得税率（復興税含む）</th><td id="dtIncRate">0%</td></tr>
+            <tr><th>住宅ローン控除（所得税分）</th><td id="dtHousingInc">0 円</td></tr>
+            <tr><th>住民税 所得控除合計</th><td id="dtResDeduction">0 円</td></tr>
+            <tr><th>調整控除（人的控除差）</th><td id="dtAdjCredit">0 円</td></tr>
+            <tr><th>住宅ローン控除（住民税引継分）</th><td id="dtHousingRes">0 円</td></tr>
+            <tr class="total-row"><th>ふるさと納税 控除上限額</th><td id="dtFurusato">0 円</td></tr>
+          </tbody>
+        </table>
       </div>
     </section>
-  </main>
 
-  <!-- スマホ固定ボトムナビゲーション -->
-  <nav class="bottom-nav" aria-label="画面切り替え">
-    <button type="button" class="bnav-btn" data-mobile-nav="preview">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-      <span>原本</span>
-    </button>
-    <button type="button" class="bnav-btn active" data-mobile-nav="input">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-      <span>入力</span>
-    </button>
-    <button type="button" class="bnav-btn" data-mobile-nav="result">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
-      <span>結果</span>
-    </button>
-  </nav>
+  </div>
+</div>
 
-  <footer class="app-footer">
-    完全オフライン動作：外部API・CDN・フォント不使用。すべての計算・画像表示は端末内のみで完結します。
-  </footer>
+<!-- スマホ下部固定ナビゲーション -->
+<nav class="bottom-nav">
+  <button type="button" class="nav-btn active" data-tab="preview" onclick="switchTab('preview')">
+    <span class="nav-icon">📄</span>
+    <span>原本</span>
+  </button>
+  <button type="button" class="nav-btn" data-tab="input" onclick="switchTab('input')">
+    <span class="nav-icon">✏️</span>
+    <span>入力</span>
+  </button>
+  <button type="button" class="nav-btn" data-tab="result" onclick="switchTab('result')">
+    <span class="nav-icon">📊</span>
+    <span>結果</span>
+  </button>
+</nav>
 
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+  // --- Tab Navigation (Mobile) ---
+  function switchTab(tab) {
+    document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    const targetPane = document.getElementById('pane-' + tab);
+    const targetBtn = document.querySelector(`.nav-btn[data-tab="${tab}"]`);
+    if (targetPane) targetPane.classList.add('active');
+    if (targetBtn) targetBtn.classList.add('active');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
 
-  <script>
-    (function () {
-      'use strict';
+  // --- Image Preview Controls ---
+  let currentImageFile = null;
+  let zoomLevel = 1;
+  let rotationDeg = 0;
+  const previewImage = document.getElementById('previewImage');
+  const previewPlaceholder = document.getElementById('previewPlaceholder');
+  const btnRunOcr = document.getElementById('btnRunOcr');
 
-      const $ = (id) => document.getElementById(id);
+  function updateTransform() {
+    previewImage.style.transform = `scale(${zoomLevel}) rotate(${rotationDeg}deg)`;
+  }
 
-      function formatYen(num) {
-        return Math.floor(Number(num) || 0).toLocaleString('ja-JP');
-      }
+  function handleFileSelect(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    currentImageFile = file;
+    const reader = new FileReader();
+    reader.onload = function(evt) {
+      previewImage.src = evt.target.result;
+      previewImage.style.display = 'block';
+      previewPlaceholder.style.display = 'none';
+      zoomLevel = 1;
+      rotationDeg = 0;
+      updateTransform();
+      btnRunOcr.disabled = false;
+    };
+    reader.readAsDataURL(file);
+  }
 
-      function parseYen(str) {
-        if (typeof str === 'number') return Math.floor(str);
-        const half = String(str || '').replace(/[０-９]/g, (s) =>
-          String.fromCharCode(s.charCodeAt(0) - 0xFEE0)
-        );
-        return parseInt(half.replace(/[^\d]/g, ''), 10) || 0;
-      }
+  document.getElementById('cameraInput').addEventListener('change', handleFileSelect);
+  document.getElementById('fileInput').addEventListener('change', handleFileSelect);
+  document.getElementById('btnZoomIn').addEventListener('click', () => { zoomLevel = Math.min(3, zoomLevel + 0.25); updateTransform(); });
+  document.getElementById('btnZoomOut').addEventListener('click', () => { zoomLevel = Math.max(0.5, zoomLevel - 0.25); updateTransform(); });
+  document.getElementById('btnZoomReset').addEventListener('click', () => { zoomLevel = 1; rotationDeg = 0; updateTransform(); });
+  document.getElementById('btnRotate').addEventListener('click', () => { rotationDeg = (rotationDeg + 90) % 360; updateTransform(); });
 
-      function parseSignedYen(str) {
-        if (typeof str === 'number') return Math.trunc(str);
-        const half = String(str || '')
-          .replace(/[０-９]/g, (s) => String.fromCharCode(s.charCodeAt(0) - 0xFEE0))
-          .replace(/[－−―ー]/g, '-');
-        const trimmed = half.trim();
-        const isNegative = trimmed.startsWith('-');
-        const digits = parseInt(trimmed.replace(/[^\d]/g, ''), 10) || 0;
-        if (digits === 0) return 0;
-        return isNegative ? -digits : digits;
-      }
+  // --- Tesseract.js Client-Side OCR ---
+  btnRunOcr.addEventListener('click', async () => {
+    if (!currentImageFile) return;
+    const statusBox = document.getElementById('ocrStatus');
+    const statusText = document.getElementById('ocrStatusText');
+    const percentText = document.getElementById('ocrPercent');
+    const progressBar = document.getElementById('ocrProgressBar');
 
-      function formatSignedYen(num) {
-        const n = Math.trunc(Number(num) || 0);
-        if (n < 0) return '-' + Math.abs(n).toLocaleString('ja-JP');
-        return n.toLocaleString('ja-JP');
-      }
+    if (typeof Tesseract === 'undefined') {
+      alert('OCRライブラリの読み込みに失敗しました。インターネット接続を確認してください。');
+      return;
+    }
 
-      function setMoney(id, val) { $(id).value = formatYen(val); }
+    statusBox.classList.add('visible');
+    btnRunOcr.disabled = true;
+    statusText.textContent = '認識エンジンを初期化中...';
+    percentText.textContent = '0%';
+    progressBar.style.width = '0%';
 
-      let toastTimer = null;
-      function showToast(msg) {
-        const el = $('toast');
-        el.textContent = msg;
-        el.classList.add('show');
-        clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => el.classList.remove('show'), 3000);
-      }
-
-      // ============================================================
-      // 1. スマホ固定ボトムナビゲーション切り替え
-      // ============================================================
-      function switchMobileTab(tab) {
-        document.body.setAttribute('data-mobile-tab', tab);
-        document.querySelectorAll('.bnav-btn').forEach((btn) => {
-          btn.classList.toggle('active', btn.dataset.mobileNav === tab);
-        });
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      }
-
-      document.querySelectorAll('.bnav-btn').forEach((btn) => {
-        btn.addEventListener('click', () => switchMobileTab(btn.dataset.mobileNav));
-      });
-      $('btnShowResult').addEventListener('click', () => switchMobileTab('result'));
-
-      // ============================================================
-      // 2. 原本プレビュー（ファイル選択 / カメラ撮影 / ズーム / 回転）
-      // ============================================================
-      let previewObjectUrl = null;
-      let zoom = 1;
-      let rotation = 0;
-
-      function applyTransform() {
-        $('zoomLabel').textContent = `${Math.round(zoom * 100)}%`;
-        $('previewImg').style.transform = `scale(${zoom}) rotate(${rotation}deg)`;
-      }
-
-      function clearPreview() {
-        if (previewObjectUrl) {
-          URL.revokeObjectURL(previewObjectUrl);
-          previewObjectUrl = null;
-        }
-        $('previewImg').style.display = 'none';
-        $('previewImg').src = '';
-        $('previewPdf').style.display = 'none';
-        $('previewPdf').src = '';
-        $('viewerStage').classList.add('hidden');
-        $('fileNameLabel').textContent = '未選択';
-        $('fileInput').value = '';
-        $('cameraInput').value = '';
-        zoom = 1;
-        rotation = 0;
-        applyTransform();
-      }
-
-      function loadLocalFile(file) {
-        if (!file) return;
-        const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
-        const isImg = file.type.startsWith('image/');
-        if (!isPdf && !isImg) {
-          showToast('画像またはPDFファイルを選択してください。');
-          return;
-        }
-
-        clearPreview();
-        $('fileNameLabel').textContent = file.name || '撮影した画像';
-        $('viewerStage').classList.remove('hidden');
-
-        if (isPdf) {
-          previewObjectUrl = URL.createObjectURL(file);
-          $('previewPdf').src = previewObjectUrl;
-          $('previewPdf').style.display = 'block';
-          showToast('PDFを表示しました（外部送信なし）。');
-        } else {
-          const reader = new FileReader();
-          reader.onload = (e) => {
-            $('previewImg').src = e.target.result;
-            $('previewImg').style.display = 'block';
-            showToast('画像を表示しました（外部送信なし）。');
-          };
-          reader.readAsDataURL(file);
-        }
-      }
-
-      $('fileInput').addEventListener('change', (e) => loadLocalFile(e.target.files[0]));
-      $('cameraInput').addEventListener('change', (e) => loadLocalFile(e.target.files[0]));
-      $('btnZoomIn').addEventListener('click', () => { zoom = Math.min(3.5, +(zoom + 0.25).toFixed(2)); applyTransform(); });
-      $('btnZoomOut').addEventListener('click', () => { zoom = Math.max(0.5, +(zoom - 0.25).toFixed(2)); applyTransform(); });
-      $('btnZoomReset').addEventListener('click', () => { zoom = 1; rotation = 0; applyTransform(); });
-      $('btnRotateLeft').addEventListener('click', () => { rotation = (rotation - 90) % 360; applyTransform(); });
-      $('btnRotateRight').addEventListener('click', () => { rotation = (rotation + 90) % 360; applyTransform(); });
-      $('btnClearFile').addEventListener('click', clearPreview);
-
-      // ============================================================
-      // 3. PDFテキスト等からの正規表現ローカル抽出
-      // ============================================================
-      function extractAmount(text, patterns) {
-        for (const regex of patterns) {
-          const m = text.match(regex);
-          if (m && m[1]) {
-            const val = parseYen(m[1]);
-            if (val > 0) return val;
+    try {
+      const worker = await Tesseract.createWorker('jpn', 1, {
+        logger: m => {
+          if (m.status) {
+            const p = Math.round((m.progress || 0) * 100);
+            statusText.textContent = m.status === 'recognizing text' ? '文字を解析中...' : '言語データ準備中...';
+            percentText.textContent = p + '%';
+            progressBar.style.width = p + '%';
           }
         }
-        return null;
+      });
+
+      const ret = await worker.recognize(currentImageFile);
+      await worker.terminate();
+
+      const text = ret.data.text || '';
+      document.getElementById('rawOcrText').value = text;
+      statusText.textContent = '完了！金額を入力欄へ反映しました。';
+      percentText.textContent = '100%';
+      progressBar.style.width = '100%';
+
+      parseAndApplyText(text);
+    } catch (err) {
+      console.error(err);
+      statusText.textContent = 'エラーが発生しました。画像が不鮮明か通信環境に問題があります。';
+    } finally {
+      btnRunOcr.disabled = false;
+    }
+  });
+
+  // --- Text Parser for Japanese Withholding Slip ---
+  function extractNumberAfterKeyword(text, keywords) {
+    const cleaned = text.replace(/[,，\s]+/g, ' ');
+    for (const kw of keywords) {
+      const regex = new RegExp(kw + '[^0-9]{0,20}([0-9]{3,8})');
+      const m = cleaned.match(regex);
+      if (m && m[1]) {
+        return parseInt(m[1], 10);
       }
+    }
+    return null;
+  }
 
-      $('btnParseText').addEventListener('click', () => {
-        const raw = $('pasteText').value;
-        if (!raw.trim()) {
-          showToast('テキストを貼り付けてから押してください。');
-          return;
-        }
-        const text = raw.replace(/[０-９]/g, (s) => String.fromCharCode(s.charCodeAt(0) - 0xFEE0))
-                        .replace(/，/g, ',');
+  function parseAndApplyText(raw) {
+    if (!raw) return;
+    // Normalize digits (full-width to half-width)
+    const normalized = raw.replace(/[０-９]/g, s => String.fromCharCode(s.charCodeAt(0) - 0xFEE0))
+                          .replace(/[,，]/g, '');
 
-        const map = [
-          { id: 'grossIncome', patterns: [/支払金額[^\d]{0,16}([\d,]+)/] },
-          { id: 'salaryAfterDeduction', patterns: [/給与所得控除後の金額[^\d]{0,20}([\d,]+)/] },
-          { id: 'totalDeductionSlip', patterns: [/所得控除の額の合計額[^\d]{0,16}([\d,]+)/] },
-          { id: 'socialInsurance', patterns: [/社会保険料等の金額[^\d]{0,16}([\d,]+)/] },
-          { id: 'smallBusinessAid', patterns: [/小規模企業共済等?掛金[^\d]{0,16}([\d,]+)/] },
-          { id: 'lifeInsIt', patterns: [/生命保険料の控除額[^\d]{0,16}([\d,]+)/] },
-          { id: 'eqInsIt', patterns: [/地震保険料の控除額[^\d]{0,16}([\d,]+)/] },
-          { id: 'spouseDeduction', patterns: [/配偶者(?:\(特別\)|（特別）)?控除の額[^\d]{0,16}([\d,]+)/] },
-          { id: 'basicDeduction', patterns: [/基礎控除の額[^\d]{0,16}([\d,]+)/] },
-          { id: 'housingLoan', patterns: [/住宅借入金等特別控除の額[^\d]{0,16}([\d,]+)/] },
-          { id: 'disabilityDeduction', patterns: [/障害者控除の額[^\d]{0,16}([\d,]+)/] }
-        ];
+    const fields = [
+      { id: 'grossIncome', kws: ['支払金額', '支 払 金 額'] },
+      { id: 'salaryIncomeAfter', kws: ['給与所得控除後の金額', '控除後の金額'] },
+      { id: 'totalDeduction', kws: ['所得控除の額の合計額', 'の合計額'] },
+      { id: 'withheldTax', kws: ['源泉徴収税額', '徴収税額'] },
+      { id: 'socialInsurance', kws: ['社会保険料等の金額', '社会保険料'] },
+      { id: 'lifeInsurance', kws: ['生命保険料の控除額', '生命保険料'] },
+      { id: 'earthquakeInsurance', kws: ['地震保険料の控除額', '地震保険料'] },
+      { id: 'spouseDeduction', kws: ['配偶者\\(特別\\)控除の額', '配偶者特別控除', '配偶者控除'] }
+    ];
 
-        let count = 0;
-        map.forEach((item) => {
-          const val = extractAmount(text, item.patterns);
-          if (val !== null) { setMoney(item.id, val); count++; }
-        });
-
-        const lifeIt = parseYen($('lifeInsIt').value);
-        if (lifeIt > 0 && parseYen($('lifeInsRt').value) === 0) {
-          setMoney('lifeInsRt', Math.min(70000, Math.floor(lifeIt * 0.7)));
-        }
-        const eqIt = parseYen($('eqInsIt').value);
-        if (eqIt > 0 && parseYen($('eqInsRt').value) === 0) {
-          setMoney('eqInsRt', Math.min(25000, Math.floor(eqIt * 0.5)));
-        }
-        const gross = parseYen($('grossIncome').value);
-        if (gross > 0 && parseYen($('salaryAfterDeduction').value) === 0) {
-          setMoney('salaryAfterDeduction', calcSalaryAfterDeduction(gross));
-        }
-
-        recalculate();
-        showToast(count > 0 ? `${count}項目を抽出しました。原本と照合してください。` : '該当項目が見つかりませんでした。');
-      });
-
-      // ============================================================
-      // 4. 高精度 所得税・住民税・ふるさと納税 計算エンジン
-      // ============================================================
-      function calcSalaryAfterDeduction(gross) {
-        if (gross <= 550999) return 0;
-        if (gross <= 1618999) return gross - 550000;
-        if (gross <= 1619999) return 1069000;
-        if (gross <= 1621999) return 1070000;
-        if (gross <= 1623999) return 1072000;
-        if (gross <= 1627999) return 1074000;
-        if (gross <= 1799999) return Math.floor(Math.floor(gross / 4000) * 4000 * 0.6 + 100000);
-        if (gross <= 3599999) return Math.floor(Math.floor(gross / 4000) * 4000 * 0.7 - 80000);
-        if (gross <= 6599999) return Math.floor(Math.floor(gross / 4000) * 4000 * 0.8 - 440000);
-        if (gross <= 8499999) return Math.floor(gross * 0.9 - 1100000);
-        return gross - 1950000;
+    let foundCount = 0;
+    fields.forEach(f => {
+      const val = extractNumberAfterKeyword(normalized, f.kws);
+      if (val !== null && !isNaN(val)) {
+        document.getElementById(f.id).value = val.toLocaleString('ja-JP');
+        foundCount++;
       }
+    });
 
-      function calcIncomeTaxByTable(taxable) {
-        if (taxable <= 0) return { tax: 0, rate: 0.05 };
-        if (taxable <= 1949000) return { tax: Math.floor(taxable * 0.05), rate: 0.05 };
-        if (taxable <= 3299000) return { tax: Math.floor(taxable * 0.10 - 97500), rate: 0.10 };
-        if (taxable <= 6949000) return { tax: Math.floor(taxable * 0.20 - 427500), rate: 0.20 };
-        if (taxable <= 8999000) return { tax: Math.floor(taxable * 0.23 - 636000), rate: 0.23 };
-        if (taxable <= 17999000) return { tax: Math.floor(taxable * 0.33 - 1536000), rate: 0.33 };
-        if (taxable <= 39999000) return { tax: Math.floor(taxable * 0.40 - 2796000), rate: 0.40 };
-        return { tax: Math.floor(taxable * 0.45 - 4796000), rate: 0.45 };
+    calculate();
+    if (foundCount > 0) {
+      alert(`${foundCount} 項目の数値を自動反映しました。「入力」タブで誤読がないか確認してください。`);
+    } else {
+      alert('文字は読み取りましたが、項目名と一致する金額を自動特定できませんでした。「抽出テキストの確認」欄をご確認のうえ手動で入力してください。');
+    }
+  }
+
+  document.getElementById('btnParseText').addEventListener('click', () => {
+    parseAndApplyText(document.getElementById('rawOcrText').value);
+  });
+
+  // --- Number Formatting & Input Helpers ---
+  function parseNum(id) {
+    const raw = (document.getElementById(id).value || '0').replace(/,/g, '').replace(/[^\d-]/g, '');
+    const n = parseInt(raw, 10);
+    return isNaN(n) ? 0 : n;
+  }
+
+  function fmtYen(n) {
+    return Math.round(n).toLocaleString('ja-JP') + ' 円';
+  }
+
+  const sideSignBtn = document.getElementById('btnSideSign');
+  const sideIncomeInput = document.getElementById('sideIncome');
+
+  function updateSideSignBtn() {
+    const v = parseNum('sideIncome');
+    if (v < 0) {
+      sideSignBtn.textContent = '－';
+      sideSignBtn.classList.add('negative');
+    } else {
+      sideSignBtn.textContent = '＋';
+      sideSignBtn.classList.remove('negative');
+    }
+  }
+
+  sideSignBtn.addEventListener('click', () => {
+    const v = parseNum('sideIncome');
+    if (v === 0) {
+      sideIncomeInput.value = '-1';
+    } else {
+      sideIncomeInput.value = (-v).toLocaleString('ja-JP');
+    }
+    updateSideSignBtn();
+    calculate();
+  });
+
+  document.querySelectorAll('input[type="text"], select').forEach(el => {
+    el.addEventListener('input', () => {
+      if (el.id === 'sideIncome') updateSideSignBtn();
+      calculate();
+    });
+    el.addEventListener('change', () => {
+      if (el.type === 'text' && el.id !== 'sideIncome') {
+        const n = parseNum(el.id);
+        el.value = n.toLocaleString('ja-JP');
+      } else if (el.id === 'sideIncome') {
+        el.value = parseNum('sideIncome').toLocaleString('ja-JP');
+        updateSideSignBtn();
       }
+      calculate();
+    });
+  });
 
-      function readValues() {
-        return {
-          grossIncome: parseYen($('grossIncome').value),
-          salaryAfterDeduction: parseYen($('salaryAfterDeduction').value),
-          basicDeduction: parseYen($('basicDeduction').value),
-          socialInsurance: parseYen($('socialInsurance').value),
-          smallBusinessAid: parseYen($('smallBusinessAid').value),
-          lifeInsIt: parseYen($('lifeInsIt').value),
-          lifeInsRt: parseYen($('lifeInsRt').value),
-          eqInsIt: parseYen($('eqInsIt').value),
-          eqInsRt: parseYen($('eqInsRt').value),
-          spouseDeduction: parseYen($('spouseDeduction').value),
-          spouseType: $('spouseType').value,
-          depGeneral: parseInt($('depGeneral').value, 10) || 0,
-          depSpecific: parseInt($('depSpecific').value, 10) || 0,
-          depElderly: parseInt($('depElderly').value, 10) || 0,
-          disabilityDeduction: parseYen($('disabilityDeduction').value),
-          otherPersonal: $('otherPersonal').value,
-          housingLoan: parseYen($('housingLoan').value),
-          housingRtCap: parseInt($('housingRtCap').value, 10) || 97500,
-          additionalDeduction: parseYen($('additionalDeduction').value),
-          sideIncomeType: $('sideIncomeType').value,
-          sideIncome: parseSignedYen($('sideIncome').value)
-        };
-      }
+  // --- Tax Calculation Engine ---
+  function calcIncomeTaxRate(taxable) {
+    if (taxable <= 0) return { rate: 0, deduction: 0 };
+    if (taxable <= 1950000) return { rate: 0.05, deduction: 0 };
+    if (taxable <= 3300000) return { rate: 0.10, deduction: 97500 };
+    if (taxable <= 6950000) return { rate: 0.20, deduction: 427500 };
+    if (taxable <= 9000000) return { rate: 0.23, deduction: 636000 };
+    if (taxable <= 18000000) return { rate: 0.33, deduction: 1536000 };
+    if (taxable <= 40000000) return { rate: 0.40, deduction: 2796000 };
+    return { rate: 0.45, deduction: 4796000 };
+  }
 
-      function computeTaxes(v, donation = 0) {
-        const salary = v.salaryAfterDeduction > 0
-          ? v.salaryAfterDeduction
-          : calcSalaryAfterDeduction(v.grossIncome);
+  function calcSalaryIncome(gross) {
+    if (gross <= 550999) return 0;
+    if (gross <= 1618999) return Math.max(0, gross - 550000);
+    if (gross <= 1619999) return 1069000;
+    if (gross <= 1621999) return 1070000;
+    if (gross <= 1623999) return 1072000;
+    if (gross <= 1627999) return 1074000;
+    if (gross <= 1799999) return Math.floor(gross / 4000) * 4000 * 0.6 + 100000;
+    if (gross <= 3599999) return Math.floor(gross / 4000) * 4000 * 0.7 - 80000;
+    if (gross <= 6599999) return Math.floor(gross / 4000) * 4000 * 0.8 - 440000;
+    if (gross <= 8499999) return Math.floor(gross * 0.9 - 1100000);
+    return Math.max(0, gross - 1950000);
+  }
 
-        // 副収入の損益通算ルール
-        const isMiscLossIgnored = v.sideIncomeType === 'misc' && v.sideIncome < 0;
-        const sideIncomeApplied = v.sideIncomeType === 'misc'
-          ? Math.max(0, v.sideIncome)
-          : v.sideIncome;
-        const totalIncome = Math.max(0, salary + sideIncomeApplied);
+  function calculate() {
+    const gross = parseNum('grossIncome');
+    let salaryAfter = parseNum('salaryIncomeAfter');
+    if (salaryAfter === 0 && gross > 0) {
+      salaryAfter = calcSalaryIncome(gross);
+    }
 
-        const itBasic = v.basicDeduction;
-        const rtBasic = itBasic >= 480000 ? 430000 : Math.max(0, itBasic - 50000);
+    const totalDedInput = parseNum('totalDeduction');
+    const lifeIns = parseNum('lifeInsurance');
+    const eqIns = parseNum('earthquakeInsurance');
+    const spouseDed = parseNum('spouseDeduction');
+    const medicalDed = parseNum('medicalDeduction');
+    const idecoDed = parseNum('idecoDeduction');
+    const housingCredit = parseNum('housingLoanCredit');
+    const housingLimit = parseNum('housingLoanLimitType');
 
-        const itSpouse = v.spouseDeduction;
-        let rtSpouse = itSpouse;
-        if (v.spouseType === 'general') rtSpouse = Math.min(330000, itSpouse);
-        else if (v.spouseType === 'elderly') rtSpouse = Math.min(380000, itSpouse);
-        else if (v.spouseType === 'special' && itSpouse > 0) rtSpouse = Math.max(0, itSpouse - 50000);
+    // Side Income & Loss Offset Rule
+    const sideType = document.getElementById('sideIncomeType').value;
+    const rawSide = parseNum('sideIncome');
+    const effectiveSide = (sideType === 'misc' && rawSide < 0) ? 0 : rawSide;
+    document.getElementById('sideIncomeNotice').style.display = (sideType === 'misc' && rawSide < 0) ? 'inline-block' : 'none';
 
-        const itDep = v.depGeneral * 380000 + v.depSpecific * 630000 + v.depElderly * 480000;
-        const rtDep = v.depGeneral * 330000 + v.depSpecific * 450000 + v.depElderly * 380000;
+    // Total Income
+    const totalIncome = Math.max(0, salaryAfter + effectiveSide);
 
-        const itDis = v.disabilityDeduction;
-        const rtDis = itDis > 0 ? Math.max(0, Math.floor(itDis * (26 / 27))) : 0;
+    // Income Tax Deduction & Taxable Income
+    const incDeduction = totalDedInput + medicalDed + idecoDed;
+    const taxableIncome = Math.max(0, Math.floor((totalIncome - incDeduction) / 1000) * 1000);
 
-        let itOtherP = 0, rtOtherP = 0;
-        if (v.otherPersonal === 'singleParent') { itOtherP = 350000; rtOtherP = 300000; }
-        else if (v.otherPersonal === 'widow') { itOtherP = 270000; rtOtherP = 260000; }
-        else if (v.otherPersonal === 'student') { itOtherP = 270000; rtOtherP = 260000; }
+    const { rate: incRate, deduction: incQuickDed } = calcIncomeTaxRate(taxableIncome);
+    const baseIncomeTax = Math.max(0, taxableIncome * incRate - incQuickDed);
+    const housingIncApplied = Math.min(baseIncomeTax, housingCredit);
+    const incomeTaxAfterHousing = Math.max(0, baseIncomeTax - housingIncApplied);
+    const finalIncomeTax = Math.floor(incomeTaxAfterHousing * 1.021 / 100) * 100;
 
-        const personalDiff = Math.max(0,
-          (itBasic - rtBasic) + (itSpouse - rtSpouse) + (itDep - rtDep) + (itDis - rtDis) + (itOtherP - rtOtherP)
-        );
+    // Resident Tax Deduction (approximate adjustment for basic, life, earthquake, spouse)
+    const basicDiff = 50000; // Basic deduction diff (480k vs 430k)
+    const lifeDiff = Math.min(lifeIns, 120000) - Math.min(Math.round(lifeIns * 0.7), 70000);
+    const eqDiff = Math.min(eqIns, 50000) - Math.min(Math.round(eqIns * 0.5), 25000);
+    const spouseDiff = spouseDed > 0 ? 50000 : 0;
+    const personalDiff = basicDiff + spouseDiff;
 
-        const itDonationDed = donation > 2000 ? donation - 2000 : 0;
-        const itTotalDed = v.socialInsurance + v.smallBusinessAid + v.lifeInsIt + v.eqInsIt +
-          itBasic + itSpouse + itDep + itDis + itOtherP + v.additionalDeduction + itDonationDed;
-        const itTaxable = Math.max(0, Math.floor((totalIncome - itTotalDed) / 1000) * 1000);
-        const { tax: itRawTax, rate: marginalRate } = calcIncomeTaxByTable(itTaxable);
-        const itHousing = Math.min(itRawTax, v.housingLoan);
-        const itAfterHousing = Math.max(0, itRawTax - itHousing);
-        const itSurtax = Math.floor(itAfterHousing * 0.021);
-        const itFinal = Math.floor((itAfterHousing + itSurtax) / 100) * 100;
+    const resDeduction = Math.max(0, incDeduction - (basicDiff + Math.max(0, lifeDiff) + Math.max(0, eqDiff) + spouseDiff));
+    const resTaxable = Math.max(0, Math.floor((totalIncome - resDeduction) / 1000) * 1000);
 
-        const rtLife = Math.min(70000, v.lifeInsRt);
-        const rtEq = Math.min(25000, v.eqInsRt);
-        const rtTotalDed = v.socialInsurance + v.smallBusinessAid + rtLife + rtEq +
-          rtBasic + rtSpouse + rtDep + rtDis + rtOtherP + v.additionalDeduction;
-        const rtTaxable = Math.max(0, Math.floor((totalIncome - rtTotalDed) / 1000) * 1000);
-        const rtRawIncome = Math.floor(rtTaxable * 0.10);
+    // Adjustment Credit (調整控除)
+    let adjCredit = 0;
+    if (resTaxable <= 2000000) {
+      adjCredit = Math.min(personalDiff, resTaxable) * 0.05;
+    } else {
+      adjCredit = Math.max(2500, (personalDiff - (resTaxable - 2000000)) * 0.05);
+    }
 
-        let rtAdjust = 0;
-        if (rtTaxable <= 2000000) {
-          rtAdjust = Math.floor(Math.min(personalDiff, rtTaxable) * 0.05);
-        } else {
-          rtAdjust = Math.floor(Math.max(50000, personalDiff - (rtTaxable - 2000000)) * 0.05);
-        }
-        const rtAfterAdjust = Math.max(0, rtRawIncome - rtAdjust);
-        const housingRem = Math.max(0, v.housingLoan - itRawTax);
-        const rtHousing = Math.min(rtAfterAdjust, Math.min(v.housingRtCap, housingRem));
-        const rtIncomePart = Math.max(0, rtAfterAdjust - rtHousing);
-        const rtPerCapita = totalIncome > 0 ? 6000 : 0;
-        const rtFinal = rtIncomePart + rtPerCapita;
+    const baseResidentTax = Math.max(0, resTaxable * 0.10 - adjCredit);
+    const housingRemain = Math.max(0, housingCredit - housingIncApplied);
+    const housingResMax = Math.min(housingLimit, taxableIncome * 0.05);
+    const housingResApplied = Math.min(baseResidentTax, housingRemain, housingResMax);
+    const finalResidentTax = Math.max(0, Math.floor((baseResidentTax - housingResApplied) / 100) * 100);
 
-        return {
-          salary, sideIncomeApplied, isMiscLossIgnored, totalIncome,
-          itTotalDed, itTaxable, itRawTax, marginalRate, itHousing, itSurtax, itFinal,
-          rtTotalDed, personalDiff, rtTaxable, rtRawIncome, rtAdjust, rtHousing, rtIncomePart, rtPerCapita, rtFinal
-        };
-      }
+    // Furusato Nozei Limit (Special deduction cap = 20% of Resident Tax income levy)
+    const effRate = incRate * 1.021;
+    const denom = 0.90 - effRate;
+    let furusatoLimit = 0;
+    if (finalResidentTax > 0 && denom > 0) {
+      furusatoLimit = Math.floor((finalResidentTax * 0.20) / denom) + 2000;
+    }
 
-      function calcFurusatoLimit(v) {
-        const base = computeTaxes(v, 0);
-        if (base.rtIncomePart <= 0) {
-          return { limit: 0, specialCap: 0, dedIncome: 0, dedBasic: 0, dedSpecial: 0, base };
-        }
-        const specialCap = Math.floor(base.rtIncomePart * 0.20);
-        let low = 0;
-        let high = Math.max(2000, Math.floor(specialCap / Math.max(0.01, 0.9 - base.marginalRate * 1.021)) + 50000);
-        let best = 0;
+    // Update UI
+    document.getElementById('resFurusatoLimit').textContent = fmtYen(furusatoLimit);
+    document.getElementById('resIncomeTax').textContent = fmtYen(finalIncomeTax);
+    document.getElementById('resResidentTax').textContent = fmtYen(finalResidentTax);
+    document.getElementById('resTaxableIncome').textContent = fmtYen(taxableIncome);
+    document.getElementById('resResTaxableIncome').textContent = fmtYen(resTaxable);
 
-        while (low <= high) {
-          const mid = Math.floor((low + high) / 200) * 100;
-          if (mid <= 2000) { low = mid + 100; continue; }
-          const sim = computeTaxes(v, mid);
-          const specialDed = (mid - 2000) * (1 - 0.10 - sim.marginalRate * 1.021);
-          if (specialDed <= specialCap) { best = mid; low = mid + 100; }
-          else { high = mid - 100; }
-        }
+    document.getElementById('dtSalaryAfter').textContent = fmtYen(salaryAfter);
+    document.getElementById('dtSideIncome').textContent = (effectiveSide >= 0 ? '+' : '') + fmtYen(effectiveSide);
+    document.getElementById('dtTotalIncome').textContent = fmtYen(totalIncome);
+    document.getElementById('dtIncDeduction').textContent = fmtYen(incDeduction);
+    document.getElementById('dtIncRate').textContent = (effRate * 100).toFixed(3) + '%';
+    document.getElementById('dtHousingInc').textContent = fmtYen(housingIncApplied);
+    document.getElementById('dtResDeduction').textContent = fmtYen(resDeduction);
+    document.getElementById('dtAdjCredit').textContent = fmtYen(adjCredit);
+    document.getElementById('dtHousingRes').textContent = fmtYen(housingResApplied);
+    document.getElementById('dtFurusato').textContent = fmtYen(furusatoLimit);
+  }
 
-        const limit = Math.floor(best / 1000) * 1000;
-        const target = Math.max(0, limit - 2000);
-        const dedIncome = Math.floor(target * (base.marginalRate * 1.021));
-        const dedBasic = Math.floor(target * 0.10);
-        const dedSpecial = Math.max(0, target - dedIncome - dedBasic);
+  // --- Sample & Reset ---
+  document.getElementById('btnSample').addEventListener('click', () => {
+    document.getElementById('grossIncome').value = '6,500,000';
+    document.getElementById('salaryIncomeAfter').value = '4,760,000';
+    document.getElementById('totalDeduction').value = '1,530,000';
+    document.getElementById('withheldTax').value = '229,600';
+    document.getElementById('socialInsurance').value = '970,000';
+    document.getElementById('lifeInsurance').value = '80,000';
+    document.getElementById('earthquakeInsurance').value = '0';
+    document.getElementById('spouseDeduction').value = '0';
+    document.getElementById('sideIncomeType').value = 'business';
+    document.getElementById('sideIncome').value = '300,000';
+    document.getElementById('medicalDeduction').value = '0';
+    document.getElementById('idecoDeduction').value = '276,000';
+    document.getElementById('housingLoanCredit').value = '0';
+    updateSideSignBtn();
+    calculate();
+    if (window.innerWidth < 1024) switchTab('result');
+  });
 
-        return { limit, specialCap, dedIncome, dedBasic, dedSpecial, base };
-      }
+  document.getElementById('btnReset').addEventListener('click', () => {
+    document.querySelectorAll('#pane-input input[type="text"]').forEach(i => i.value = '0');
+    document.getElementById('sideIncomeType').value = 'business';
+    updateSideSignBtn();
+    calculate();
+  });
 
-      let lastResult = null;
-      function recalculate() {
-        const v = readValues();
-        const r = calcFurusatoLimit(v);
-        lastResult = { ...r, v };
-        const { base } = r;
+  document.getElementById('btnCopyResult').addEventListener('click', () => {
+    const text = [
+      '【ふるさと納税上限額シミュレーション結果】',
+      `控除上限額（目安）：${document.getElementById('resFurusatoLimit').textContent}`,
+      `所得税（復興税含む）：${document.getElementById('resIncomeTax').textContent}`,
+      `住民税（所得割額）：${document.getElementById('resResidentTax').textContent}`,
+      `副収入（反映額）：${document.getElementById('dtSideIncome').textContent}`,
+      `総所得金額：${document.getElementById('dtTotalIncome').textContent}`
+    ].join('\n');
+    navigator.clipboard.writeText(text).then(() => alert('結果をコピーしました。'));
+  });
 
-        $('resFurusatoLimit').textContent = formatYen(r.limit);
-        $('resDedIncome').textContent = formatYen(r.dedIncome);
-        $('resEffRate').textContent = `${(base.marginalRate * 102.1).toFixed(3)}%`;
-        $('resDedBasic').textContent = formatYen(r.dedBasic);
-        $('resDedSpecial').textContent = formatYen(r.dedSpecial);
-        $('resSpecialCap').textContent = formatYen(r.specialCap);
-        $('housingWarnBanner').classList.toggle('show', v.housingLoan > 0);
-
-        $('dtLimitTotal').textContent = `${formatYen(r.limit)} 円`;
-        $('dtDedIncome').textContent = `${formatYen(r.dedIncome)} 円`;
-        $('dtDedBasic').textContent = `${formatYen(r.dedBasic)} 円`;
-        $('dtDedSpecial').textContent = `${formatYen(r.dedSpecial)} 円`;
-        $('dtSpecialCap').textContent = `${formatYen(r.specialCap)} 円`;
-
-        const sideText = `${base.sideIncomeApplied > 0 ? '+' : ''}${formatSignedYen(base.sideIncomeApplied)} 円`;
-        const sideLabel = v.sideIncomeType === 'business'
-          ? '事業・不動産所得（損益通算あり）'
-          : (base.isMiscLossIgnored ? '雑所得（赤字のため損益通算不可・0円扱い）' : '雑所得');
-        $('dtSideIncome').textContent = sideText;
-        $('dtSideNote').innerHTML = base.isMiscLossIgnored
-          ? `<span class="note-badge">${sideLabel}</span>`
-          : sideLabel;
-        $('dtItSideIncome').textContent = sideText;
-        $('dtRtSideIncome').textContent = sideText;
-
-        $('sideIncomeBadgeWrap').innerHTML = base.isMiscLossIgnored
-          ? '<span class="note-badge">雑所得の赤字は損益通算不可のため 0円 として計算中</span>'
-          : '';
-        $('btnToggleSideSign').classList.toggle('is-minus', v.sideIncome < 0);
-
-        $('dtItSalary').textContent = `${formatYen(base.salary)} 円`;
-        $('dtItDeduction').textContent = `-${formatYen(base.itTotalDed)} 円`;
-        $('dtItTaxable').textContent = `${formatYen(base.itTaxable)} 円`;
-        $('dtItRate').textContent = `${Math.round(base.marginalRate * 100)}%`;
-        $('dtItRawTax').textContent = `${formatYen(base.itRawTax)} 円`;
-        $('dtItHousing').textContent = `-${formatYen(base.itHousing)} 円`;
-        $('dtItSurtax').textContent = `${formatYen(base.itSurtax)} 円`;
-        $('dtItFinal').textContent = `${formatYen(base.itFinal)} 円`;
-
-        $('dtRtSalary').textContent = `${formatYen(base.salary)} 円`;
-        $('dtRtDeduction').textContent = `-${formatYen(base.rtTotalDed)} 円`;
-        $('dtRtPersonalDiff').textContent = `${formatYen(base.personalDiff)} 円`;
-        $('dtRtTaxable').textContent = `${formatYen(base.rtTaxable)} 円`;
-        $('dtRtRawIncome').textContent = `${formatYen(base.rtRawIncome)} 円`;
-        $('dtRtAdjust').textContent = `-${formatYen(base.rtAdjust)} 円`;
-        $('dtRtHousing').textContent = `-${formatYen(base.rtHousing)} 円`;
-        $('dtRtPerCapita').textContent = `${formatYen(base.rtPerCapita)} 円`;
-        $('dtRtFinal').textContent = `${formatYen(base.rtFinal)} 円`;
-      }
-
-      // ============================================================
-      // 5. イベント登録（入力・サンプル・リセット・コピー）
-      // ============================================================
-      document.querySelectorAll('.money').forEach((input) => {
-        input.addEventListener('input', recalculate);
-        input.addEventListener('blur', () => { input.value = formatYen(parseYen(input.value)); });
-        input.addEventListener('focus', () => {
-          const val = parseYen(input.value);
-          input.value = val === 0 ? '' : String(val);
-        });
-      });
-
-      const sideInput = $('sideIncome');
-      sideInput.addEventListener('input', recalculate);
-      sideInput.addEventListener('blur', () => { sideInput.value = formatSignedYen(parseSignedYen(sideInput.value)); });
-      sideInput.addEventListener('focus', () => {
-        const val = parseSignedYen(sideInput.value);
-        sideInput.value = val === 0 ? '' : String(val);
-      });
-
-      $('btnToggleSideSign').addEventListener('click', () => {
-        const cur = parseSignedYen(sideInput.value);
-        sideInput.value = formatSignedYen(cur === 0 ? 0 : -cur);
-        recalculate();
-      });
-
-      document.querySelectorAll('#taxForm select, #taxForm input[type="number"]').forEach((el) => {
-        el.addEventListener('input', recalculate);
-        el.addEventListener('change', recalculate);
-      });
-
-      $('btnAutoSalary').addEventListener('click', () => {
-        setMoney('salaryAfterDeduction', calcSalaryAfterDeduction(parseYen($('grossIncome').value)));
-        recalculate();
-        showToast('給与所得控除後の金額を自動計算しました。');
-      });
-
-      $('btnSample').addEventListener('click', () => {
-        setMoney('grossIncome', 6500000);
-        setMoney('salaryAfterDeduction', 4760000);
-        setMoney('totalDeductionSlip', 1634000);
-        setMoney('basicDeduction', 480000);
-        setMoney('socialInsurance', 960000);
-        setMoney('smallBusinessAid', 144000);
-        setMoney('lifeInsIt', 40000);
-        setMoney('lifeInsRt', 28000);
-        setMoney('eqInsIt', 10000);
-        setMoney('eqInsRt', 5000);
-        setMoney('spouseDeduction', 0);
-        $('spouseType').value = 'none';
-        $('depGeneral').value = 0;
-        $('depSpecific').value = 0;
-        $('depElderly').value = 0;
-        setMoney('disabilityDeduction', 0);
-        $('otherPersonal').value = 'none';
-        setMoney('housingLoan', 0);
-        setMoney('additionalDeduction', 0);
-        $('sideIncomeType').value = 'business';
-        sideInput.value = '0';
-        recalculate();
-        showToast('サンプルデータ（年収650万円・iDeCo加入）を読み込みました。');
-      });
-
-      $('btnReset').addEventListener('click', () => {
-        $('taxForm').reset();
-        document.querySelectorAll('.money').forEach((el) => { el.value = '0'; });
-        setMoney('basicDeduction', 480000);
-        $('sideIncomeType').value = 'business';
-        sideInput.value = '0';
-        $('pasteText').value = '';
-        recalculate();
-        showToast('入力内容をリセットしました。');
-      });
-
-      $('btnCopyResult').addEventListener('click', () => {
-        if (!lastResult) return;
-        const { limit, dedIncome, dedBasic, dedSpecial, base, v } = lastResult;
-        const sideTypeName = v.sideIncomeType === 'business' ? '事業・不動産所得' : '雑所得';
-        const sideSummary = `${sideTypeName} ${base.sideIncomeApplied > 0 ? '+' : ''}${formatSignedYen(base.sideIncomeApplied)}円${base.isMiscLossIgnored ? '（赤字のため0円扱い）' : ''}`;
-        const summary = [
-          '【ふるさと納税上限額シミュレーション結果（完全オフライン版）】',
-          `支払金額: ${formatYen(v.grossIncome)}円`,
-          `副収入の反映額: ${sideSummary}`,
-          `控除上限額（目安）: ${formatYen(limit)}円`,
-          `内訳: 所得税控除 ${formatYen(dedIncome)}円 / 住民税基本分 ${formatYen(dedBasic)}円 / 住民税特例分 ${formatYen(dedSpecial)}円`,
-          `所得税（復興税込）: ${formatYen(base.itFinal)}円（限界税率 ${Math.round(base.marginalRate * 100)}%）`,
-          `住民税（年間合計）: ${formatYen(base.rtFinal)}円（所得割 ${formatYen(base.rtIncomePart)}円 / 調整控除 ${formatYen(base.rtAdjust)}円）`
-        ].join('\n');
-
-        const ta = document.createElement('textarea');
-        ta.value = summary;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        try {
-          document.execCommand('copy');
-          showToast('計算結果をコピーしました。');
-        } catch (e) {
-          showToast('コピーに失敗しました。');
-        }
-        document.body.removeChild(ta);
-      });
-
-      document.querySelectorAll('.tab-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
-          document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
-          btn.classList.add('active');
-          $('panel-' + btn.dataset.tab).classList.add('active');
-        });
-      });
-
-      recalculate();
-    })();
-  </script>
+  // Initial calc
+  calculate();
+</script>
 </body>
 </html>
